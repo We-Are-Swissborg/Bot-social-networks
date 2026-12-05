@@ -93,6 +93,7 @@ async def borgy():
     # en_message = EN['swap-week'](swap_week_for_markdown, old_swap_week, variation_swap)
     # id_photo = {"fr": os.getenv('FR_WEEK_BUY_IMG'), "en": os.getenv('EN_WEEK_BUY_IMG')}
     # about = 'Swap week'
+    # pin_message = True
   elif date.hour == 15:
     fr_message = FR['need-you']
     en_message = EN['need-you']
@@ -222,7 +223,7 @@ async def borgy_polling(page: Page, is_not_first_req: bool, browser: Browser):
 
         if is_not_first_swap: time.sleep(2)
         is_not_first_swap = True
-        await Telegram.send_message_with_photo_to_telegram(infos_for_telegram, True)
+        await Telegram.send_message_with_photo_to_telegram(infos_for_telegram)
 
   except asyncio.TimeoutError as e:
     print('TimeoutError')
