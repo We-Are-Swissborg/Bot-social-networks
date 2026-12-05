@@ -7,10 +7,21 @@ from playwright.async_api import Page, Locator
 from utils.numberFormatter import convert_number_for_calcul
 from executor import rerun_in_background # production file not for local
 
+SIGNATURE_CELL = 1
+AMOUNT_CELL = 6
+VALUE_CELL = 8
+
 def decimal_serializer(obj):
   if isinstance(obj, Decimal):
     return str(obj)
   raise TypeError("Type not serializable")
+
+async def read_received_swap(amount_cell: Locator):
+  # Amount cell is "sold token → received token". The received side is the last one.
+  label = await amount_cell.locator('a[aria-label^="View details for"]').last.get_attribute('aria-label')
+  crypto = label.split('View details for ', 1)[1].split(' (', 1)[0]
+  amount = (await amount_cell.locator('span.tabular-nums').last.text_content()).strip()
+  return crypto, amount
 
 async def check_is_buyer_signature(rows_transactions: list[Locator], signature: str):
   try:
@@ -18,10 +29,9 @@ async def check_is_buyer_signature(rows_transactions: list[Locator], signature: 
     is_full_borgy = True
 
     for row in rows_transactions:
-      td = await row.locator('td').all()
-      sign = await td[1].text_content()
-      crypto_received = await td[5].locator('div > div > div:nth-child(2) > div > div > span').all()
-      crypto = await crypto_received[1].text_content()
+      td = await row.locator('div[role="cell"]').all()
+      sign = await td[SIGNATURE_CELL].text_content()
+      crypto, _ = await read_received_swap(td[AMOUNT_CELL])
       if sign == signature: full_borgy.append(crypto)
 
     if len(full_borgy) == 1: return 1
@@ -42,9 +52,8 @@ def check_length_signature_array(old_signatures: list[str], transfers: list[dict
       old_signatures.append(transfer["signature"])
 
 async def add_new_transfer(td: list[Locator], signature: str, array_transfer: list[dict], swap_week: dict):
-  value = await td[6].text_content()
-  amount_div = await td[5].locator('div > div > div:nth-child(2) > div > div > div').all()
-  amount = await amount_div[1].text_content()
+  value = (await td[VALUE_CELL].text_content()).strip()
+  _, amount = await read_received_swap(td[AMOUNT_CELL])
   buy_price = Decimal(convert_number_for_calcul(value) / convert_number_for_calcul(amount))
   transfer = {}
 
@@ -69,9 +78,8 @@ async def add_new_transfer(td: list[Locator], signature: str, array_transfer: li
   print('Add new transfer in the list.')
 
 async def set_transfer(td: list[Locator], transfer: dict, swap_week: dict):
-  value = await td[6].text_content()
-  amount_div = await td[5].locator('div > div > div:nth-child(2) > div > div > div').all()
-  amount = await amount_div[1].text_content()
+  value = (await td[VALUE_CELL].text_content()).strip()
+  _, amount = await read_received_swap(td[AMOUNT_CELL])
   total_value = convert_number_for_calcul(transfer["value"]) + convert_number_for_calcul(value)
   total_amount = Decimal(convert_number_for_calcul(transfer["amount"])) + Decimal(convert_number_for_calcul(amount))
   buy_price = Decimal(total_value / convert_number_for_calcul(str(total_amount)))
@@ -93,7 +101,7 @@ async def get_trades(page: Page):
   try:
     decoder = json.JSONDecoder()
     old_signatures, old_signatures_end = decoder.raw_decode(old_signatures_file.read())
-    rows_transactions = await page.locator('tbody').locator('tr').all()
+    rows_transactions = await page.locator('div[role="rowgroup"]').locator('div[role="row"]:has(div[role="cell"])').all()
     swap_week = {
       'amount': 0,
       'value': 0,
@@ -115,7 +123,7 @@ async def get_trades(page: Page):
           await page.wait_for_timeout(5000)
           await page.mouse.click(210, 290)
           time.sleep(2)
-          rows_transactions = await page.locator('tbody').locator('tr').all()
+          rows_transactions = await page.locator('div[role="rowgroup"]').locator('div[role="row"]:has(div[role="cell"])').all()
         print(f'{datetime.datetime.now()} - BYPASS OK !')
       except asyncio.TimeoutError as e:
         print('TimeoutError')
@@ -137,21 +145,20 @@ async def get_trades(page: Page):
     for row in rows_transactions:
       print('Loop transaction row :', row_number)
       row_number = row_number + 1
-      td = await row.locator('td').all()
+      td = await row.locator('div[role="cell"]').all()
       is_alert = False
 
       # Check if the transaction failed.
       try:
-        is_alert = bool(await td[1].locator('lucide-circle-alert'))
+        is_alert = bool(await td[SIGNATURE_CELL].locator('lucide-circle-alert'))
       except Exception:
         is_alert = False
 
-      crypto_received = await td[5].locator('div > div > div:nth-child(2) > div > div > span').all()
-      print('CRYPTO_RECEIVED :', crypto_received)
-      crypto = await crypto_received[1].text_content()
+      crypto, _ = await read_received_swap(td[AMOUNT_CELL])
+      print('CRYPTO_RECEIVED :', crypto)
 
       if is_alert is False:
-        signature = await td[1].text_content()
+        signature = await td[SIGNATURE_CELL].text_content()
         is_already_send = signature in old_signatures
 
         if is_already_send is False and crypto == 'BORGY':
@@ -198,6 +205,7 @@ async def get_trades(page: Page):
     return array_transfer
   except Exception as e:
     print(e)
+    return []
   finally:
     old_signatures_file.close()
 
