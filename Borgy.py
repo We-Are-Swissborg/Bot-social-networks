@@ -213,7 +213,12 @@ async def borgy_polling(page: Page, is_not_first_req: bool, browser: Browser):
 
         if '.' in swap['amount']: swap['amount'] = str(swap['amount']).replace('.', '\\.')
 
-        infos_for_telegram['message'] = EN['buy-message'](swap)
+        infos_for_telegram['message'] = EN['buy-message']({
+          'amount': swap['amount'],
+          'value': swap['value'],
+          'price': swap['price_without_fee'],
+          'tx': swap['tx_link'],
+        })
 
         if is_not_first_swap: time.sleep(2)
         is_not_first_swap = True
