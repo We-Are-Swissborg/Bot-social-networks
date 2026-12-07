@@ -14,6 +14,7 @@ async def polling():
     print(f'{datetime.datetime.now()} - Polling run')
     is_not_first_req = False
     os_camoufox = os.getenv("OS_CAMOUFOX")
+    headless_camoufox = os.getenv("HEADLESS_CAMOUFOX") if os_camoufox == 'linux' else bool(os.getenv("HEADLESS_CAMOUFOX"))
 
     async with AsyncCamoufox(os=os_camoufox, humanize=True, headless=headless_camoufox, disable_coop=True, i_know_what_im_doing=True, window=(1280, 720)) as browser:
       page = await browser.new_page()
