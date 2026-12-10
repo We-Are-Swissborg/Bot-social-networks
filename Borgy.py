@@ -184,8 +184,6 @@ async def borgy_polling(page: Page, is_not_first_req: bool, browser: Browser):
   try:
     if is_not_first_req:
       print('NEW RELOAD PAGE')
-      await page.close()
-      time.sleep(2)
       page = await browser.new_page()
       await page.goto("https://solscan.io/token/BorGY4ub2Fz4RLboGxnuxWdZts7EKhUTB624AFmfCgX?activity_type=ACTIVITY_TOKEN_SWAP&page_size=10&value=100&value=#defiactivities")
 
@@ -238,6 +236,10 @@ async def borgy_polling(page: Page, is_not_first_req: bool, browser: Browser):
       print(f'{datetime.datetime.now()} - RESTART PROCESS')
       await rerun_in_background()
       print(f'{datetime.datetime.now()} - PROCESS RESTARTED')
+  finally:
+    await page.close()
+    print(f'{datetime.datetime.now()} - END POLLING')
+
 
 IS_CRON_JOB = False if len(sys.argv) != 2 else True
 
