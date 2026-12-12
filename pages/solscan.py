@@ -1,3 +1,4 @@
+import sys
 import json
 import time
 import asyncio
@@ -5,7 +6,6 @@ import datetime
 from decimal import Decimal
 from playwright.async_api import Page, Locator
 from utils.numberFormatter import convert_number_for_calcul
-from executor import rerun_in_background # production file not for local
 
 SIGNATURE_CELL = 1
 AMOUNT_CELL = 6
@@ -116,7 +116,8 @@ async def get_trades(page: Page):
         async with asyncio.timeout(300):
           if max_bypass == 0:
             print('MAX BYPASS')
-            await rerun_in_background()
+            await browser.close()
+            sys.exit(1)
           max_bypass = max_bypass - 1
           await page.wait_for_load_state(state="domcontentloaded")
           await page.wait_for_load_state('networkidle')
@@ -129,14 +130,13 @@ async def get_trades(page: Page):
         print('TimeoutError')
         if str(e) == '':
           print(f'{datetime.datetime.now()} -  RESTART PROCESS')
-          await rerun_in_background()
-          print(f'{datetime.datetime.now()} - PROCESS RESTARTED')
+          await browser.close()
+          sys.exit(1)
       except Exception as e:
         print('ERROR LOOP CLICK :', e)
         if 'browser has been closed' in str(e) or 'list.remove(x)' in str(e):
           print(f'{datetime.datetime.now()} -  RESTART PROCESS')
-          await rerun_in_background()
-          print(f'{datetime.datetime.now()} - PROCESS RESTARTED')
+          sys.exit(1)
 
     if len(rows_transactions) != 10: print('ERROR ROWS TRANSAC :', len(rows_transactions))
     array_transfer = []

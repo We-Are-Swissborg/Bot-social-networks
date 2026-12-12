@@ -12,7 +12,6 @@ import utils.numberFormatter as Number_Formatter
 from utils.transfers import get_transfers
 from translations.fr import FR
 from translations.en import EN
-from executor import rerun_in_background # production file not for local
 from pages.solscan import get_market_cap, get_holders
 
 load_dotenv('./.env.production')
@@ -227,18 +226,14 @@ async def borgy_polling(page: Page, is_not_first_req: bool, browser: Browser):
     print('TimeoutError')
     if str(e) == '':
       print(f'{datetime.datetime.now()} - RESTART PROCESS')
-      await rerun_in_background()
-      print(f'{datetime.datetime.now()} - PROCESS RESTARTED')
+      await browser.close()
+      sys.exit(1)
 
   except Exception as e:
     print(e)
     if 'browser has been closed' in str(e):
       print(f'{datetime.datetime.now()} - RESTART PROCESS')
-      await rerun_in_background()
-      print(f'{datetime.datetime.now()} - PROCESS RESTARTED')
-  finally:
-    await page.close()
-    print(f'{datetime.datetime.now()} - END POLLING')
+      sys.exit(1)
 
 
 IS_CRON_JOB = False if len(sys.argv) != 2 else True
